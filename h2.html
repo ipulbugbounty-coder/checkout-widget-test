@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Checkout widget test</title>
+<style>body{font-family:sans-serif;margin:24px}#paybtn{font-size:20px;padding:12px 32px}#ep{width:480px;font-size:14px}#out{background:#f4f4f4;border:1px solid #ccc;padding:12px;white-space:pre-wrap;word-break:break-all;min-height:80px}</style>
+</head><body>
+<h1>Checkout widget test</h1>
+<p>Endpoint: <input id="ep" value="https://yeswehack.staging.komoju.com"></p>
+<p>Test card: 4242 4242 4242 4242, expiry 12/30, CVC 123, name TEST USER, email test@example.com</p>
+<button id="paybtn" type="button">Pay</button>
+<h2>Events</h2><div id="out">no events yet</div>
+<script src="https://multipay.staging.komoju-dev.com/"></script>
+<script>
+var out=document.getElementById('out');
+function log(label,data){var line=label+': '+(typeof data==='string'?data:JSON.stringify(data));out.textContent=(out.textContent==='no events yet'?'':out.textContent+'\n')+line;}
+var handler=Komoju.multipay.configure({key:'pk_test_harness',token:function(t){log('TOKEN CALLBACK',t);},hostedPageRedirect:function(d){log('HOSTED PAGE REDIRECT',d);}});
+document.getElementById('paybtn').addEventListener('click',function(){var ep=document.getElementById('ep').value.trim();log('OPEN','endpoint='+ep);handler.open({amount:1000,endpoint:ep,currency:'JPY',locale:'en',methods:['credit_card'],title:'Test Shop',threeDSecure:'false'});});
+window.addEventListener('message',function(e){log('POSTMESSAGE from '+e.origin,typeof e.data==='string'?e.data.slice(0,300):e.data);});
+</script></body></html>
