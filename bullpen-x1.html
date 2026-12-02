@@ -1,22 +1,20 @@
-<!doctype html><html><head><meta charset=utf-8><title>BPX1-DISCOVERY</title></head><body style="font-family:monospace;background:#0b0f14;color:#d6deeb;padding:16px">
-<h2>BPX1 discovery (authorized self-test, read-only)</h2>
-<button id=run>RUN DISCOVERY</button>
+<!doctype html><html><head><meta charset=utf-8><title>BPX1-PROBE</title></head><body style="font-family:monospace;background:#0b0f14;color:#d6deeb;padding:16px">
+<h2>BPX1 probe (authorized self-test)</h2>
+<button id=run>RUN PROBE</button>
 <pre id=out style="white-space:pre-wrap;word-break:break-all"></pre>
 <script>
 const out=document.getElementById('out');
 function log(s){out.textContent+=s+'\n';}
-async function ft(url,opts){try{const r=await fetch(url,opts||{});const t=await r.text();return{status:r.status,acao:r.headers.get('access-control-allow-origin'),acac:r.headers.get('access-control-allow-credentials'),ct:r.headers.get('content-type'),len:t.length,text:t};}catch(e){return{err:String(e)};}}
-function uniq(a){return[...new Set(a)];}
-const KW=['usergate','/api/','display_name','displayName','username','referral','rebate','Authorization','csrf','CSRF','x-csrf','profile','squad','competition','pnl','share','turnkey','privy','wallet_address','bullpen-status','/users','/me','update-profile','set-username'];
-function grep(txt,label){let hits=[];for(const k of KW){let i=txt.indexOf(k);let c=0;while(i>=0&&c<3){hits.push(k+' :: ...'+txt.slice(Math.max(0,i-120),i+220).replace(/\s+/g,' ')+'...');i=txt.indexOf(k,i+1);c++;}}if(hits.length){log('--- GREP '+label+' ---');hits.slice(0,60).forEach(h=>log(h));}else log('--- GREP '+label+': no hits');}
+function scriptProbe(url){return new Promise(res=>{const s=document.createElement('script');s.src=url;const to=setTimeout(()=>{cleanup();res('timeout')},8000);function cleanup(){clearTimeout(to);s.remove();}s.onload=()=>{cleanup();res('LOAD(2xx)')};s.onerror=()=>{cleanup();res('ERROR(non2xx)')};document.head.appendChild(s);});}
+async function ft(url,opts){try{const r=await fetch(url,opts||{});const t=await r.text();return 'status='+r.status+' acao='+r.headers.get('access-control-allow-origin')+' acac='+r.headers.get('access-control-allow-credentials')+' body='+t.slice(0,300);}catch(e){return 'FETCH-FAIL '+e;}}
 document.getElementById('run').onclick=async()=>{
-out.textContent='';log('start '+new Date().toISOString());
-const pages=['https://app.bullpen.fi/user/luxxybp1','https://app.bullpen.fi/rewards','https://app.bullpen.fi/leaderboard'];
-let scripts=[];
-for(const p of pages){const r=await ft(p,{credentials:'omit'});log('PAGE '+p+' status='+r.status+' acao='+r.acao+' acac='+r.acac+' ct='+r.ct+' len='+r.len+' err='+(r.err||''));if(r.text){const srcs=uniq([...r.text.matchAll(/src="([^"]+\.js[^"]*)"/g)].map(m=>m[1]));log('scripts('+srcs.length+'): '+srcs.slice(0,30).join(' | '));srcs.forEach(s=>scripts.push(s.startsWith('http')?s:'https://app.bullpen.fi'+s));const hosts=uniq([...r.text.matchAll(/https:\/\/([a-z0-9.-]+\.bullpen\.fi)/gi)].map(m=>m[1]));log('hosts in HTML: '+hosts.join(','));grep(r.text,'HTML '+p);log('HTML head: '+r.text.slice(0,800).replace(/\s+/g,' '));}}
-scripts=uniq(scripts);log('TOTAL SCRIPTS '+scripts.length);
-for(const s of scripts.slice(0,30)){const r=await ft(s,{credentials:'omit'});log('JS '+s+' status='+r.status+' acao='+r.acao+' len='+r.len+' err='+(r.err||''));if(r.text&&r.text.length>50){const hosts=uniq([...r.text.matchAll(/https:\/\/([a-z0-9.-]+\.(?:bullpen\.fi|com|io|xyz|app))/gi)].map(m=>m[1]));if(hosts.length)log(' hosts: '+hosts.slice(0,40).join(','));grep(r.text,s);}}
-const st1=await ft('https://usergate.bullpen.fi/api/wallet/bullpen-status?address=0xBc06aAa7ecfbBEf47dC2caa42A0125ea178b317d',{credentials:'omit'});log('STATUS EVM A2: '+JSON.stringify(st1).slice(0,1200));
-const st2=await ft('https://usergate.bullpen.fi/api/wallet/bullpen-status?address=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',{credentials:'omit'});log('STATUS SOL docs-example: '+JSON.stringify(st2).slice(0,1200));
+out.textContent='';log('start '+new Date().toISOString()+' origin='+location.origin);
+log('CTRL github api: '+await ft('https://api.github.com/',{credentials:'omit'}));
+log('CTRL usergate status cors: '+await ft('https://usergate.bullpen.fi/api/wallet/bullpen-status?address=BzfE4stdF7g6mShpbtySptFoNQrj3WYxGB3JVF3yD9bw',{credentials:'omit'}));
+log('CTRL usergate status cors include: '+await ft('https://usergate.bullpen.fi/api/wallet/bullpen-status?address=BzfE4stdF7g6mShpbtySptFoNQrj3WYxGB3JVF3yD9bw',{credentials:'include'}));
+log('CTRL app html cors: '+await ft('https://app.bullpen.fi/user/luxxybp1',{credentials:'omit'}));
+const hosts=['https://usergate.bullpen.fi','https://app.bullpen.fi'];
+const paths=['/api/wallet/bullpen-status?address=BzfE4stdF7g6mShpbtySptFoNQrj3WYxGB3JVF3yD9bw','/api/me','/api/user/me','/api/users/me','/api/profile','/api/profile/me','/api/user/profile','/api/account','/api/account/me','/api/auth/me','/api/auth/session','/api/session','/api/user/luxxybp1','/api/users/luxxybp1','/api/profile/luxxybp1','/api/profiles/luxxybp1','/api/social/profile/luxxybp1','/api/referral','/api/referrals','/api/referral/me','/api/referrals/me','/api/rewards','/api/leaderboard','/api/competitions','/api/competition','/api/social/leaderboard','/api/wallet/me','/api/wallets','/api/user/update-profile','/api/profile/update','/api/user/update','/api/user/set-username','/api/profile/update-profile','/api/referral/update','/api/referral/set-code','/api/user/referral','/api/pnl/share','/api/user/username','/api/profile/username','/api/username/check?username=bpxtest99','/api/user/check-username?username=bpxtest99'];
+for(const h of hosts){for(const p of paths){const u=h+p;const r=await scriptProbe(u);log('PROBE '+u+' -> '+r);}}
 log('DONE '+new Date().toISOString());};
 </script></body></html>
